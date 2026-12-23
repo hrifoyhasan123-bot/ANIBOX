@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ANIBOX - Private Streaming</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background-color: #0B0B0F; color: #ffffff; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; min-height: 100vh; padding-bottom: 80px; user-select: none; }
+    .hidden { display: none !important; }
+    .flex { display: flex; }
+    .flex-col { flex-direction: column; }
+    .items-center { align-items: center; }
+    .justify-center { justify-content: center; }
+    .justify-between { justify-content: space-between; }
+    .gap-1 { gap: 4px; }
+    .gap-2 { gap: 8px; }
+    .gap-3 { gap: 12px; }
+    
+    /* PIN Screen */
+    #pinScreen { position: fixed; inset: 0; z-index: 50; background-color: #0B0B0F; padding: 24px; text-align: center; }
+    .logo-box { width: 64px; height: 64px; border-radius: 16px; background-color: #7C3AED; margin-bottom: 16px; box-shadow: 0 10px 25px rgba(124, 58, 237, 0.35); }
+    .pin-input { background-color: #16161E; border: 1px solid rgba(124, 58, 237, 0.5); color: white; text-align: center; font-size: 24px; letter-spacing: 0.5em; width: 180px; padding: 12px; border-radius: 12px; outline: none; margin-bottom: 16px; }
+    .pin-input:focus { border-color: #7C3AED; }
+    .btn-primary { background-color: #7C3AED; color: white; border: none; font-weight: 700; padding: 12px 24px; border-radius: 12px; cursor: pointer; font-size: 14px; transition: background 0.2s; }
+    .btn-primary:hover { background-color: #6D28D9; }
+    .btn-secondary { background-color: rgba(255, 255, 255, 0.1); color: white; border: none; font-weight: 600; padding: 12px 16px; border-radius: 12px; cursor: pointer; font-size: 13px; }
+    .btn-secondary:hover { background-color: rgba(255, 255, 255, 0.18); }
+
+    /* Header */
+    header { position: sticky; top: 0; z-index: 30; background-color: rgba(11, 11, 15, 0.92); backdrop-filter: blur(10px); border-bottom: 1px solid rgba(255, 255, 255, 0.06); padding: 12px 16px; }
+    .header-logo { width: 32px; height: 32px; border-radius: 8px; background-color: #7C3AED; }
+    .brand-title { font-weight: 800; font-size: 18px; letter-spacing: 0.5px; }
+    .search-input { background-color: #16161E; color: white; font-size: 13px; padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.1); outline: none; width: 135px; }
+    .search-input:focus { border-color: #7C3AED; }
+    .btn-add-top { background-color: #7C3AED; color: white; border: none; font-size: 12px; font-weight: 700; padding: 8px 14px; border-radius: 999px; cursor: pointer; }
+
+    /* Categories */
+    #categoryBar { display: flex; gap: 8px; overflow-x: auto; padding: 12px 16px; scrollbar-width: none; }
+    #categoryBar::-webkit-scrollbar { display: none; }
+    .cat-pill { padding: 7px 14px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.1); background-color: #16161E; color: #D1D5DB; }
+    .cat-pill.active { background-color: #7C3AED; color: #ffffff; border-color: #7C3AED; }
+
+    /* Featured Banner */
+    .banner-wrap { padding: 0 16px; margin-bottom: 24px; }
+    .banner-card { border-radius: 18px; background: linear-gradient(135deg, #2D1B4E 0%, #1A1625 50%, #0B0B0F 100%); padding: 20px; border: 1px solid rgba(124, 58, 237, 0.25); }
+    .badge-purple { background-color: #7C3AED; font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 4px; }
+    .badge-dark { background-color: rgba(255, 255, 255, 0.12); font-size: 10px; padding: 3px 8px; border-radius: 4px; }
+    .banner-title { font-size: 22px; font-weight: 800; margin: 8px 0 4px; }
+    .banner-sub { font-size: 12px; color: #D1D5DB; margin-bottom: 16px; }
+
+    /* Grid */
+    main { padding: 0 16px; }
+    .section-title { font-size: 16px; font-weight: 700; margin-bottom: 12px; color: #F3F4F6; }
+    #movieGrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    @media (min-width: 640px) { #movieGrid { grid-template-columns: repeat(3, 1fr); } }
+    @media (min-width: 900px) { #movieGrid { grid-template-columns: repeat(4, 1fr); } }
+
+    .movie-card { background-color: #16161E; border-radius: 14px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.06); cursor: pointer; transition: border-color 0.2s, transform 0.15s; position: relative; }
+    .movie-card:hover { border-color: #7C3AED; transform: translateY(-2px); }
+    .card-poster { height: 150px; background: linear-gradient(135deg, #231942 0%, #12121A 100%); background-size: cover; background-position: center; padding: 10px; display: flex; flex-direction: column; justify-content: space-between; position: relative; }
+    .card-poster::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(11,11,15,0.92) 0%, rgba(11,11,15,0.2) 60%, rgba(11,11,15,0.4) 100%); z-index: 1; }
+    .card-poster > * { position: relative; z-index: 2; }
+    .play-circle { width: 42px; height: 42px; border-radius: 50%; background-color: rgba(124, 58, 237, 0.9); display: flex; align-items: center; justify-content: center; align-self: center; box-shadow: 0 4px 12px rgba(0,0,0,0.5); }
+    .card-lang { font-size: 10px; color: #E9D5FF; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .card-body { padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .card-title { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .del-btn { background: none; border: none; color: #6B7280; font-size: 12px; cursor: pointer; padding: 2px 5px; }
+    .del-btn:hover { color: #F87171; }
+
+    /* Modals */
+    .modal-overlay { position: fixed; inset: 0; z-index: 50; background-color: rgba(0, 0, 0, 0.92); padding: 16px; }
+    .modal-box { max-width: 640px; width: 100%; margin: auto; background-color: #16161E; border-radius: 16px; border: 1px solid rgba(124, 58, 237, 0.35); overflow: hidden; }
+    .modal-header { padding: 14px 16px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+    .close-btn { background: none; border: none; color: #9CA3AF; font-size: 18px; font-weight: 700; cursor: pointer; padding: 0 6px; }
+    .close-btn:hover { color: white; }
+    .video-wrap { aspect-ratio: 16 / 9; background: #000; width: 100%; position: relative; }
+    video, iframe { width: 100%; height: 100%; border: none; }
+    .player-footer { padding: 14px 16px; font-size: 12px; flex-wrap: wrap; }
+    select, input.form-control { background-color: #0B0B0F; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px; padding: 9px 12px; color: white; font-size: 13px; width: 100%; outline: none; }
+    select:focus, input.form-control:focus { border-color: #7C3AED; }
+    .form-group { margin-bottom: 12px; }
+    .form-label { display: block; color: #9CA3AF; font-size: 12px; margin-bottom: 5px; }
+    .hint-text { font-size: 11px; color: #A78BFA; margin-top: 5px; line-height: 1.4; }
+  </style>
+</head>
+<body>
+
+  <!-- PIN Lock Screen -->
+  <div id="pinScreen" class="flex flex-col items-center justify-center">
+    <div class="logo-box flex items-center justify-center">
+      <svg width="32" height="32" fill="white" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+    </div>
+    <h1 style="font-size: 24px; font-weight: 800; letter-spacing: 1px; margin-bottom: 4px;">ANIBOX</h1>
+    <p style="color: #9CA3AF; font-size: 13px; margin-bottom: 24px;">ভাই-ব্রাদার্স প্রাইভেট অ্যাক্সেস (PIN: 1234)</p>
+    <input id="pinInput" type="password" maxlength="4" placeholder="••••" class="pin-input" onkeyup="if(event.key==='Enter') checkPin()" />
+    <button onclick="checkPin()" class="btn-primary" style="width: 180px;">Unlock</button>
+    <p id="pinError" class="hidden" style="color: #F87171; font-size: 12px; margin-top: 12px;">ভুল পিন! আবার চেষ্টা করুন (1234)</p>
+  </div>
+
+  <!-- Top Header -->
+  <header class="flex items-center justify-between">
+    <div class="flex items-center gap-2">
+      <div class="header-logo flex items-center justify-center">
+        <svg width="16" height="16" fill="white" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+      </div>
+      <span class="brand-title">ANIBOX</span>
+    </div>
+    <div class="flex items-center gap-2">
+      <input id="searchInput" oninput="renderMovies()" type="text" placeholder="Search..." class="search-input" />
+      <button onclick="openAddModal()" class="btn-add-top">+ Add Video</button>
+    </div>
+  </header>
+
+  <!-- Category Pills -->
+  <div id="categoryBar"></div>
+
+  <!-- Featured Banner -->
+  <div class="banner-wrap">
+    <div class="banner-card">
+      <div class="flex gap-2">
+        <span class="badge-purple">FEATURED</span>
+        <span class="badge-dark">YouTube & Drive Ready</span>
+        <span class="badge-dark">Ad-Free</span>
+      </div>
+      <h2 class="banner-title">BIG BUCK BUNNY (4K DEMO)</h2>
+      <p class="banner-sub">Open-Source Cinema • Bangla, Hindi Dub & English Dub Ready</p>
+      <div class="flex gap-3">
+        <button onclick="playFeatured()" class="btn-primary">▶ PLAY NOW</button>
+        <button onclick="openAddModal()" class="btn-secondary">+ Add YouTube / Drive Link</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Movie Grid -->
+  <main>
+    <h3 id="sectionTitle" class="section-title">All Movies & Series</h3>
+    <div id="movieGrid"></div>
+  </main>
+
+  <!-- Video Player Modal -->
+  <div id="playerModal" class="modal-overlay hidden flex items-center justify-center">
+    <div class="modal-box">
+      <div class="modal-header flex items-center justify-between">
+        <h4 id="playerTitle" style="font-weight: 700; font-size: 14px;">Playing Video</h4>
+        <button onclick="closePlayer()" class="close-btn">✕</button>
+      </div>
+      <div class="video-wrap">
+        <video id="videoElement" class="hidden" controls playsinline></video>
+        <iframe id="iframeElement" class="hidden" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>
+      </div>
+      <div class="player-footer flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span style="color: #9CA3AF;">Audio Track:</span>
+          <select id="audioSelect" onchange="notifyAudio()" style="width: auto; padding: 5px 10px; font-size: 12px;">
+            <option>Bangla / Original</option>
+            <option>Hindi Dub</option>
+            <option>English Dub</option>
+          </select>
+        </div>
+        <span id="audioToast" style="color: #A78BFA; font-weight: 600;"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Video Modal -->
+  <div id="addModal" class="modal-overlay hidden flex items-center justify-center">
+    <div class="modal-box" style="padding: 20px;">
+      <div class="flex items-center justify-between" style="margin-bottom: 16px;">
+        <h3 style="font-weight: 700; font-size: 15px;">নতুন মুভি / YouTube লিংক যোগ করুন</h3>
+        <button onclick="closeAddModal()" class="close-btn">✕</button>
+      </div>
+      <div class="form-group">
+        <label class="form-label">মুভির নাম (Title)</label>
+        <input id="newTitle" type="text" placeholder="যেমন: Bangla Full Movie / Anime Ep 1" class="form-control" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">ক্যাটাগরি (Category)</label>
+        <select id="newCategory">
+          <option value="Bangla Movies">Bangla Movies</option>
+          <option value="Anime">Anime</option>
+          <option value="Hindi Dub">Hindi Dub</option>
+          <option value="English Dub">English Dub</option>
+          <option value="K-Drama">K-Drama</option>
+          <option value="South Indian">South Indian</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">ডাবিং / ভাষা ব্যাজ (Language)</label>
+        <input id="newLang" type="text" value="Bangla • Hindi Dub" class="form-control" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">ভিডিও লিংক (YouTube, Google Drive বা Direct MP4)</label>
+        <input id="newUrl" type="text" placeholder="https://youtu.be/... বা Google Drive লিংক" class="form-control" />
+        <p class="hint-text">* YouTube লিংক দিলে অটোমেটিক মুভির থাম্বনেইল (Poster) সেট হয়ে যাবে এবং অ্যাপের ভেতরেই চলবে!</p>
+      </div>
+      <button onclick="saveMovie()" class="btn-primary" style="width: 100%; margin-top: 6px;">Save & Add to App</button>
+    </div>
+  </div>
+
+  <script>
+    const categories = ["All", "Bangla Movies", "Anime", "Hindi Dub", "English Dub", "K-Drama", "South Indian"];
+    let selectedCat = "All";
+
+    const defaultMovies = [
+      {
+        title: "Big Buck Bunny (Open Movie)",
+        category: "Anime",
+        lang: "English Dub • Hindi Dub",
+        url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
+        poster: ""
+      },
+      {
+        title: "Sintel (Fantasy Animation)",
+        category: "Anime",
+        lang: "English Dub • Bangla Sub",
+        url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4",
+        poster: ""
+      },
+      {
+        title: "Tears of Steel (Sci-Fi Action)",
+        category: "English Dub",
+        lang: "English Dub • Hindi Dub",
+        url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4",
+        poster: ""
+      },
+      {
+        title: "Elephants Dream (Sci-Fi)",
+        category: "Hindi Dub",
+        lang: "Hindi Dub • English Dub",
+        url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4",
+        poster: ""
+      }
+    ];
+
+    let movies = JSON.parse(localStorage.getItem("anibox_movies_v2")) || defaultMovies;
+
+    function checkPin() {
+      const val = document.getElementById("pinInput").value;
+      if (val === "1234") {
+        document.getElementById("pinScreen").classList.add("hidden");
+      } else {
+        document.getElementById("pinError").classList.remove("hidden");
+      }
+    }
+
+    function extractYouTubeId(url) {
+      if (!url) return null;
+      const regExp = /(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/;
+      const match = url.match(regExp);
+      return match ? match[1] : null;
+    }
+
+    function parseStreamSource(url) {
+      if (!url) return { type: "none", src: "" };
+      const ytId = extractYouTubeId(url);
+      if (ytId) {
+        return {
+          type: "iframe",
+          src: "https://www.youtube.com/embed/" + ytId + "?autoplay=1&rel=0"
+        };
+      }
+      const driveMatch = url.match(/\/d\/([a-zA-Z0-9_-]+)/);
+      if (driveMatch && driveMatch[1]) {
+        return {
+          type: "iframe",
+          src: "https://drive.google.com/file/d/" + driveMatch[1] + "/preview"
+        };
+      }
+      return { type: "video", src: url };
+    }
+
+    function renderCategories() {
+      const bar = document.getElementById("categoryBar");
+      bar.innerHTML = categories.map(cat => `
+        <button onclick="selectCategory('${cat}')" class="cat-pill ${selectedCat === cat ? 'active' : ''}">
+          ${cat}
+        </button>
+      `).join("");
+    }
+
+    function selectCategory(cat) {
+      selectedCat = cat;
+      document.getElementById("sectionTitle").innerText = cat === "All" ? "All Movies & Series" : cat;
+      renderCategories();
+      renderMovies();
+    }
+
+    function renderMovies() {
+      const query = document.getElementById("searchInput").value.toLowerCase();
+      const grid = document.getElementById("movieGrid");
+      const filtered = movies.map((m, i) => ({ ...m, origIdx: i })).filter(m => {
+        const matchCat = selectedCat === "All" || m.category === selectedCat || m.lang.toLowerCase().includes(selectedCat.toLowerCase());
+        const matchSearch = m.title.toLowerCase().includes(query) || m.lang.toLowerCase().includes(query);
+        return matchCat && matchSearch;
+      });
+
+      grid.innerHTML = filtered.map(m => {
+        const bgStyle = m.poster ? `background-image: url('${m.poster}');` : "";
+        return `
+          <div onclick="openPlayer(${m.origIdx})" class="movie-card">
+            <div class="card-poster" style="${bgStyle}">
+              <span class="badge-purple" style="align-self: flex-start;">${m.category}</span>
+              <div class="play-circle">
+                <svg width="20" height="20" fill="white" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+              </div>
+              <span class="card-lang">${m.lang}</span>
+            </div>
+            <div class="card-body">
+              <h4 class="card-title">${m.title}</h4>
+              <button onclick="deleteMovie(event, ${m.origIdx})" class="del-btn" title="Delete">✕</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function openPlayer(idx) {
+      const movie = movies[idx];
+      if (!movie || !movie.url) {
+        openAddModal();
+        return;
+      }
+      document.getElementById("playerTitle").innerText = movie.title;
+      const video = document.getElementById("videoElement");
+      const iframe = document.getElementById("iframeElement");
+      const parsed = parseStreamSource(movie.url);
+
+      video.pause();
+      video.src = "";
+      iframe.src = "";
+
+      if (parsed.type === "iframe") {
+        video.classList.add("hidden");
+        iframe.classList.remove("hidden");
+        iframe.src = parsed.src;
+      } else {
+        iframe.classList.add("hidden");
+        video.classList.remove("hidden");
+        video.src = parsed.src;
+        video.play();
+      }
+      document.getElementById("playerModal").classList.remove("hidden");
+    }
+
+    function playFeatured() {
+      openPlayer(0);
+    }
+
+    function closePlayer() {
+      const video = document.getElementById("videoElement");
+      const iframe = document.getElementById("iframeElement");
+      video.pause();
+      video.src = "";
+      iframe.src = "";
+      document.getElementById("playerModal").classList.add("hidden");
+    }
+
+    function notifyAudio() {
+      const lang = document.getElementById("audioSelect").value;
+      const toast = document.getElementById("audioToast");
+      toast.innerText = "Switched to " + lang;
+      setTimeout(() => toast.innerText = "", 2500);
+    }
+
+    function openAddModal() {
+      document.getElementById("addModal").classList.remove("hidden");
+    }
+
+    function closeAddModal() {
+      document.getElementById("addModal").classList.add("hidden");
+    }
+
+    function saveMovie() {
+      const title = document.getElementById("newTitle").value.trim();
+      const category = document.getElementById("newCategory").value;
+      const lang = document.getElementById("newLang").value.trim();
+      const url = document.getElementById("newUrl").value.trim();
+      if (!title || !url) {
+        alert("দয়া করে মুভির নাম এবং ভিডিও লিংক দিন!");
+        return;
+      }
+      const ytId = extractYouTubeId(url);
+      const poster = ytId ? "https://img.youtube.com/vi/" + ytId + "/hqdefault.jpg" : "";
+
+      movies.unshift({ title, category, lang, url, poster });
+      localStorage.setItem("anibox_movies_v2", JSON.stringify(movies));
+      renderMovies();
+      closeAddModal();
+      document.getElementById("newTitle").value = "";
+      document.getElementById("newUrl").value = "";
+    }
+
+    function deleteMovie(event, idx) {
+      event.stopPropagation();
+      if (confirm("এই ভিডিওটি লিস্ট থেকে মুছে ফেলতে চান?")) {
+        movies.splice(idx, 1);
+        localStorage.setItem("anibox_movies_v2", JSON.stringify(movies));
+        renderMovies();
+      }
+    }
+
+    renderCategories();
+    renderMovies();
+  </script>
+</body>
+</html>
